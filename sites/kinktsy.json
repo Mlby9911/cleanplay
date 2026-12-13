@@ -8,20 +8,79 @@
   "list_regex": "/video/(\\d+)",
   "sources_attr": "sources",
   "tags_attr": "vast",
-  "sorts": [["", "推荐"], ["trending", "热门"], ["top-rated", "评分"], ["longest", "最长"]],
-  "quick_links": [
-    ["束缚 Bondage", "/category/bondage/"],
-    ["亚洲", "/category/asian/"],
-    ["日本", "/category/japanese/"],
-    ["业余素人", "/category/amateur/"],
-    ["恋物癖", "/category/fetish/"],
-    ["女支配", "/category/femdom/"],
-    ["丝袜", "/category/stockings/"],
-    ["双马尾", "/category/pigtails/"],
-    ["asian bondage", "/tag/asian-bondage/"],
-    ["shibari", "/tag/shibari/"],
-    ["rope", "/tag/rope/"]
+  "sorts": [
+    [
+      "",
+      "推荐"
+    ],
+    [
+      "trending",
+      "热门"
+    ],
+    [
+      "top-rated",
+      "评分"
+    ],
+    [
+      "longest",
+      "最长"
+    ]
   ],
-  "prewarm": ["/category/bondage/", "/category/asian/", "/category/amateur/",
-              "/category/fetish/", "/category/japanese/", "/category/femdom/"]
+  "quick_links": [
+    [
+      "束缚 Bondage",
+      "/category/bondage/"
+    ],
+    [
+      "亚洲",
+      "/category/asian/"
+    ],
+    [
+      "日本",
+      "/category/japanese/"
+    ],
+    [
+      "业余素人",
+      "/category/amateur/"
+    ],
+    [
+      "恋物癖",
+      "/category/fetish/"
+    ],
+    [
+      "女支配",
+      "/category/femdom/"
+    ],
+    [
+      "丝袜",
+      "/category/stockings/"
+    ],
+    [
+      "双马尾",
+      "/category/pigtails/"
+    ],
+    [
+      "asian bondage",
+      "/tag/asian-bondage/"
+    ],
+    [
+      "shibari",
+      "/tag/shibari/"
+    ],
+    [
+      "rope",
+      "/tag/rope/"
+    ]
+  ],
+  "prewarm": [
+    "/category/bondage/",
+    "/category/asian/",
+    "/category/amateur/",
+    "/category/fetish/",
+    "/category/japanese/",
+    "/category/femdom/"
+  ],
+  "search_path": "/search/{q}/",
+  "search_page_path": "/search/{q}/page/{n}/",
+  "zh_dict": "kinktsy.zh.json"
 }

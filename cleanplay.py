@@ -46,6 +46,9 @@ class Site:
         self._cache = {}
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.search_path = cfg.get("search_path")            # 例："/search/{q}/"
+        self.search_page_path = cfg.get("search_page_path", "/search/{q}/page/{n}/")
+        self.zh_map = self._load_zh(cfg.get("zh_dict"))
 
     def _load_categories(self, rel):
         if not rel:
@@ -204,6 +207,54 @@ class Site:
     def en(self, slug):
         return (self.by_slug.get(slug) or {}).get("name") or slug.replace("-", " ").title()
 
+    def _load_zh(self, rel):
+        if not rel:
+            return {}
+        for cand in (os.path.join(self.base_dir, rel), os.path.join(HERE, rel)):
+            if os.path.exists(cand):
+                try:
+                    data = json.load(open(cand, encoding="utf-8"))
+                    return data.get("map") or data or {}
+                except ValueError:
+                    pass
+        return {}
+
+    def translate(self, q):
+        """中文关键词 -> 站点能搜到的英文。长词优先，未知字符原样保留。"""
+        import unicodedata
+        q = unicodedata.normalize("NFKC", q or "").strip()
+        if not q or not self.zh_map:
+            return q, []
+        keys = sorted(self.zh_map, key=len, reverse=True)
+        out, applied, i = [], [], 0
+        while i < len(q):
+            hit = None
+            for k in keys:
+                if q.startswith(k, i):
+                    hit = k
+                    break
+            if hit:
+                en = self.zh_map[hit]
+                out.append(" " + en + " ")
+                if (hit, en) not in applied:
+                    applied.append((hit, en))
+                i += len(hit)
+            else:
+                out.append(q[i])
+                i += 1
+        text = " ".join("".join(out).split())
+        if text.lower() == q.lower():
+            applied = []
+        return text, applied
+
+    def search_url(self, q, page_no=1):
+        if not self.search_path:
+            raise RuntimeError("该站点适配器未配置 search_path")
+        qq = urllib.parse.quote(q, safe="")
+        if page_no > 1 and self.search_page_path:
+            return self.base + self.search_page_path.format(q=qq, n=page_no)
+        return self.base + self.search_path.format(q=qq)
+
 
 # ---------------------------------------------------------------- 渲染
 STYLE = """<style>
@@ -255,8 +306,9 @@ def home(site):
         for t, u in site.cfg.get("quick_links", []))
     return head("cleanplay · %s" % site.name) + f"""
 <div><span class="brand">{esc(site.name)}</span> <span class="muted">cleanplay · 无广告无跳转</span></div>
-<form action="/go" method="get" style="margin-top:10px">
-<input name="q" placeholder="粘视频链接 / 输 ID"><div class="bar"><button>播放</button></div></form>
+<div style="margin-top:10px">{search_form()}</div>
+<form action="/go" method="get">
+<input name="q" placeholder="或者粘视频链接 / 输 ID 直接播"><div class="bar"><button style="background:#2a2a32">按 ID 播放</button></div></form>
 <div class="muted">快捷入口</div><div class="bar">{quick}</div>
 <div class="muted" style="margin-top:6px">全部分类 {len(site.categories)} 个</div>
 <div class="grid">{cards}</div>"""
@@ -313,6 +365,61 @@ def list_page(site, url, vids, page_no, sort_key="", notice=""):
 <div class="bar" style="margin-top:14px">{"".join(pager)}</div>"""
 
 
+def search_form(q="", x="0"):
+    return f"""<form action="/search" method="get">
+<input name="q" value="{esc(q)}" placeholder="中文或英文关键词，例如 束缚 / asian bondage">
+<div class="bar"><button name="x" value="0">搜索</button>
+<button name="x" value="1" style="background:#2a2a32">译成英文再搜</button>
+<a class="tag" href="/terms">中文词表</a></div></form>"""
+
+
+def search_view(site, raw_q, used_q, applied, vids, page_no):
+    note = ""
+    if applied:
+        pairs = " · ".join(f"{a} → {b}" for a, b in applied)
+        note = f'<div class="muted" style="color:#59c98e">中文映射：{esc(pairs)}</div>'
+    elif raw_q and raw_q.lower() == used_q.lower() and not re.search(r"[^\x00-\x7f]", raw_q):
+        note = '<div class="muted">纯英文查询，原样搜索</div>'
+    elif raw_q:
+        note = ('<div class="muted" style="color:#e8a13a">这些词不在词表里，直接拿原文试了；'
+                '点「译成英文再搜」或去<a href="/terms">中文词表</a>挑一个更稳</div>')
+    cards = "".join(
+        f'<a class="card" href="/v/{esc(x["id"])}"><img loading="lazy" src="{esc(x["thumb"])}" '
+        f'onerror="this.style.opacity=.15"><span>{esc(x["title"])}<br>'
+        f'<b>{esc(x["dur"])} {esc(x["views"])}</b></span></a>' for x in vids)
+    qs = "q=" + urllib.parse.quote(used_q or "") + "&x=0"
+    pager = [f'<a class="tag" href="/">🏠 首页</a>',
+             f'<a class="tag" href="/search?{qs}">↺ 回到第 1 页</a>']
+    if page_no > 1:
+        pager.insert(1, f'<a class="tag" href="/search?{qs}&p={page_no-1}">← 上一页</a>')
+    pager.append(f'<span class="tag on">{page_no}</span>')
+    pager.append(f'<a class="tag" href="/search?{qs}&p={page_no+1}">下一页 →</a>')
+    empty = ""
+    if not vids:
+        empty = ('<p class="muted">这条没搜到东西。试试更短的词、换同义词，'
+                 '或者去<a href="/terms">中文词表</a>点现成的。</p>')
+    return head("搜索：" + (used_q or "")) + f"""
+<div class="hd"><a class="tag" href="/">← 首页</a></div>
+<div class="hd"><span class="z">搜索</span><span class="e">{esc(used_q)}</span></div>
+{search_form(used_q)}
+{note}
+<div class="muted">{len(vids)} 条 · 第 {page_no} 页</div>
+<div class="grid">{cards}</div>{empty}
+<div class="bar" style="margin-top:14px">{"".join(pager)}</div>"""
+
+
+def terms_view(site):
+    items = sorted(site.zh_map.items(), key=lambda kv: kv[0])
+    chips = "".join(
+        f'<a class="tag" href="/search?q={esc(urllib.parse.quote(en, safe=""))}&x=0">'
+        f'{esc(zh)} <span style="color:#7b7b82">{esc(en)}</span></a>' for zh, en in items)
+    return head("中文词表") + f"""
+<div class="hd"><a class="tag" href="/">← 首页</a></div>
+<div class="hd"><span class="z">中文词表</span><span class="e">{len(items)} 条</span></div>
+<p class="muted">点任意一条直接用对应英文搜。词表在 <code>sites/{esc(site.name)}.zh.json</code>，可以自己加。</p>
+<div class="bar" style="display:block;line-height:2.6">{chips}</div>"""
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -359,6 +466,20 @@ class Handler(BaseHTTPRequestHandler):
                 if pick and pick in v["sources"]:
                     v["mp4"] = [(pick, v["sources"][pick])]
                 return self.send_html(200, video_page(site, v))
+            if p.path == "/search":
+                raw = (q.get("q", [""])[0] or "").strip()
+                force = q.get("x", ["0"])[0] == "1"
+                page_no = max(1, int(q.get("p", ["1"])[0] or 1))
+                if not raw:
+                    return self.send_html(200, head("搜索") + '<div class="hd"><a class="tag" href="/">← 首页</a></div>' + search_form())
+                used, applied = site.translate(raw) if (force or re.search(r"[^\x00-\x7f]", raw)) else (raw, [])
+                page_txt, _ = site.page(site.search_url(used, page_no))
+                vids = [v for v in site.parse_list(page_txt)]
+                return self.send_html(200, search_view(site, raw, used, applied, vids, page_no))
+
+            if p.path == "/terms":
+                return self.send_html(200, terms_view(site))
+
             if p.path == "/list":
                 return self.send_html(200, self.list_view(site, q))
             if p.path == "/mp4":

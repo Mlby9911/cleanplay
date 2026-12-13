@@ -71,5 +71,35 @@ class TestCategories(unittest.TestCase):
         self.assertTrue(all("url" in c for c in site.categories))
 
 
+class TestTranslate(unittest.TestCase):
+    def setUp(self):
+        self.site = make_site()
+
+    def test_single_term(self):
+        used, applied = self.site.translate("束缚")
+        self.assertEqual(used, "bondage")
+        self.assertEqual(applied, [("束缚", "bondage")])
+
+    def test_compound(self):
+        used, applied = self.site.translate("业余亚洲束缚")
+        self.assertIn("amateur", used)
+        self.assertIn("asian bondage", used)
+        self.assertEqual(len(applied), 2)
+
+    def test_english_passthrough(self):
+        used, applied = self.site.translate("asian bondage")
+        self.assertEqual(used, "asian bondage")
+        self.assertEqual(applied, [])
+
+    def test_unknown_chinese_kept(self):
+        used, applied = self.site.translate("束缚 鲱鱼罐头")
+        self.assertIn("bondage", used)
+        self.assertIn("鲱鱼罐头", used)
+
+    def test_search_url(self):
+        self.assertTrue(self.site.search_url("asian bondage").endswith("/search/asian%20bondage/"))
+        self.assertTrue(self.site.search_url("x", 3).endswith("/search/x/page/3/"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

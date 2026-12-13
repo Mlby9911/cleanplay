@@ -43,6 +43,7 @@ el.addEventListener('click', function (e) {
 | 代理下载 | `/mp4?u=<base64>`，Range 透传，可断点续传 |
 | 缓存 | 内存 + 磁盘双层，看过的页面 0 秒开（`.cache/`） |
 | 抗抖动 | 并发竞速抓取（同时发 2 个请求取先成功的）、会话 Cookie、后台预取下一页、上游挂了退回旧页 |
+| **搜索** | 站内搜索，分页、可翻页；**中文自动译成英文再搜**（词表 184 条） |
 | 适配器 | 站点差异全在 `sites/*.json`，换站不改代码 |
 
 ## 路由
@@ -55,7 +56,34 @@ el.addEventListener('click', function (e) {
 | `/list?u=/category/bondage/&sort=trending` | 排序（上游慢会自动退回默认） |
 | `/v/2184229` | 播放页 |
 | `/mp4?u=<base64>` | 代理下载 |
+| `/search?q=<词>&x=0\|1` | 搜索；`x=1` 强制先译成英文，`&p=N` 翻页 |
+| `/terms` | 中文词表，点一条直接用对应英文搜 |
 | `/go?q=<链接或ID>` | 跳转 |
+
+## 中文搜索为什么需要一个按钮
+
+大多数 tube 站只有英文标题和英文标签，中文查询基本等于没查。实测（2026-12）：
+
+```
+/search/业余亚洲束缚/  ->  24 条，和中文无关（就是一份默认兜底列表）
+/search/amateur asian bondage/  ->  24 条，标题真的都对得上
+两组结果 ID 交集 = 0
+```
+
+所以 `cleanplay` 在输入框旁边放了一个「译成英文再搜」：把中文按词表拆词、逐段替换成站内能命中的英文，结果页顶部会把映射过程摊开给你看，比如
+
+```
+业余亚洲束缚  ->  amateur asian bondage
+中文映射：业余 → amateur · 亚洲束缚 → asian bondage
+```
+
+词表在 `sites/<name>.zh.json`，纯 JSON，加一行就多一个词：
+
+```json
+{ "map": { "束缚": "bondage", "熟女": "milf", "绳缚": "shibari" } }
+```
+
+匹配是**长词优先**：`亚洲束缚` 会整段命中，不会被拆成 `亚洲` + `束缚`。不认识的中文原样保留，不会把句子吞掉。
 
 ## 自己加一个站点
 
@@ -80,6 +108,8 @@ el.addEventListener('click', function (e) {
 - `sources_attr` —— 容器上哪个 `data-*` 属性装着 `{"720": "url", ...}` 的 JSON
 - 找不到 `sources_attr` 时自动退回页面里的 JSON-LD `contentUrl`
 - `categories` —— `[{"url": "/category/x/", "name": "X", "zh": "中文名", "count": 123}]`
+- `search_path` / `search_page_path` —— 搜索 URL 模板，`{q}` 查询词、`{n}` 页码；不配就没有搜索
+- `zh_dict` —— 中英词表文件名，相对 `sites/`；不配就只有英文搜索
 
 ## 测试
 
