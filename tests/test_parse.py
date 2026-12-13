@@ -96,6 +96,18 @@ class TestTranslate(unittest.TestCase):
         self.assertIn("bondage", used)
         self.assertIn("鲱鱼罐头", used)
 
+    def test_new_terms(self):
+        for zh, en in [("炮机", "fuck machine"), ("打屁股", "spank"),
+                       ("乳交", "titjob"), ("鞭打", "whip")]:
+            used, _ = self.site.translate(zh)
+            self.assertEqual(used, en, zh)
+
+    def test_blocked_terms_not_translated(self):
+        for zh in ("小学生", "幼女", "萝莉"):
+            used, applied = self.site.translate(zh)
+            self.assertEqual(used, zh)
+            self.assertEqual(applied, [])
+
     def test_search_url(self):
         self.assertTrue(self.site.search_url("asian bondage").endswith("/search/asian%20bondage/"))
         self.assertTrue(self.site.search_url("x", 3).endswith("/search/x/page/3/"))

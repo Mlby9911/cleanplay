@@ -48,7 +48,7 @@ class Site:
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.search_path = cfg.get("search_path")            # 例："/search/{q}/"
         self.search_page_path = cfg.get("search_page_path", "/search/{q}/page/{n}/")
-        self.zh_map = self._load_zh(cfg.get("zh_dict"))
+        self.zh_map, self.zh_block = self._load_zh(cfg.get("zh_dict"))
 
     def _load_categories(self, rel):
         if not rel:
@@ -209,21 +209,23 @@ class Site:
 
     def _load_zh(self, rel):
         if not rel:
-            return {}
+            return {}, []
         for cand in (os.path.join(self.base_dir, rel), os.path.join(HERE, rel)):
             if os.path.exists(cand):
                 try:
                     data = json.load(open(cand, encoding="utf-8"))
-                    return data.get("map") or data or {}
+                    return (data.get("map") or data or {}), (data.get("block") or [])
                 except ValueError:
                     pass
-        return {}
+        return {}, []
 
     def translate(self, q):
         """中文关键词 -> 站点能搜到的英文。长词优先，未知字符原样保留。"""
         import unicodedata
         q = unicodedata.normalize("NFKC", q or "").strip()
         if not q or not self.zh_map:
+            return q, []
+        if any(b in q for b in self.zh_block):   # 命中拦截词：整句不翻译
             return q, []
         keys = sorted(self.zh_map, key=len, reverse=True)
         out, applied, i = [], [], 0
