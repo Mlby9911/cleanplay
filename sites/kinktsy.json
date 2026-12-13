@@ -1,0 +1,27 @@
+{
+  "name": "kinktsy",
+  "base": "https://kinktsy.com",
+  "lang": "zh-CN",
+  "categories": "kinktsy.categories.json",
+  "video_path": "/video/{id}/",
+  "player_regex": "<div id=\"player\"([^>]*)>",
+  "list_regex": "/video/(\\d+)",
+  "sources_attr": "sources",
+  "tags_attr": "vast",
+  "sorts": [["", "推荐"], ["trending", "热门"], ["top-rated", "评分"], ["longest", "最长"]],
+  "quick_links": [
+    ["束缚 Bondage", "/category/bondage/"],
+    ["亚洲", "/category/asian/"],
+    ["日本", "/category/japanese/"],
+    ["业余素人", "/category/amateur/"],
+    ["恋物癖", "/category/fetish/"],
+    ["女支配", "/category/femdom/"],
+    ["丝袜", "/category/stockings/"],
+    ["双马尾", "/category/pigtails/"],
+    ["asian bondage", "/tag/asian-bondage/"],
+    ["shibari", "/tag/shibari/"],
+    ["rope", "/tag/rope/"]
+  ],
+  "prewarm": ["/category/bondage/", "/category/asian/", "/category/amateur/",
+              "/category/fetish/", "/category/japanese/", "/category/femdom/"]
+}

@@ -1,0 +1,10 @@
+.cache/
+out/
+*.mp4
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/
